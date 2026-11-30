@@ -1,0 +1,203 @@
+SET SERVEROUTPUT ON;
+
+-- PREGUNTA 1
+-- a)
+CREATE OR REPLACE FUNCTION FN_INVERSION_SOCIO(P_SOCIO_ID NUMBER, P_ANIO NUMBER)
+RETURN NUMBER
+IS
+    V_TOTAL  NUMBER := 0;
+    CURSOR C (CP_SOCIO_ID NUMBER, CP_ANIO NUMBER) IS
+        SELECT  p.PRECIO, m.MOTIVO_FIN
+        FROM    GT_MEMBRESIAS m, GT_PLANES_MEMBRESIA p
+        WHERE   m.PLAN_ID = p.PLAN_ID
+          AND   m.SOCIO_ID = CP_SOCIO_ID
+          AND   EXTRACT(YEAR FROM m.FECHA_INICIO) = CP_ANIO;
+    V_REG  C%ROWTYPE;
+BEGIN
+    OPEN C(P_SOCIO_ID, P_ANIO);
+    LOOP
+        FETCH C INTO V_REG;
+        EXIT WHEN C%NOTFOUND;
+        IF V_REG.MOTIVO_FIN = 'C' THEN
+            V_TOTAL := V_TOTAL + V_REG.PRECIO * 0.5;
+        ELSE
+            V_TOTAL := V_TOTAL + V_REG.PRECIO;   -- MOTIVO_FIN NULL también cae aquí
+        END IF;
+    END LOOP;
+    CLOSE C;
+    RETURN V_TOTAL;
+END;
+/
+
+SELECT FN_INVERSION_SOCIO(2, 2026) FROM DUAL;   -- 990
+SELECT FN_INVERSION_SOCIO(5, 2025) FROM DUAL;   -- 160
+SELECT FN_INVERSION_SOCIO(5, 2026) FROM DUAL;   -- 120
+SELECT FN_INVERSION_SOCIO(7, 2026) FROM DUAL;   -- 0
+
+-- b)
+CREATE OR REPLACE PROCEDURE SP_REPORTE_ASISTENCIA (P_SEDE VARCHAR2)
+IS
+    V_ASISTENCIA            NUMBER;
+    V_CANT_RESERVAS         NUMBER;
+    V_SEDE_ID               NUMBER;
+    
+    CURSOR C1 (CP_SEDE_ID NUMBER) IS
+        SELECT  c.CLASE_ID, 
+                t.NOMBRE AS TIPO_CLASE,
+                c.FECHA_CLASE AS FECHA,
+                p.NOMBRES || ' ' ||p.APE_PATERNO AS INSTRUCTOR
+        FROM    GT_CLASES c, 
+                GT_SEDES s, 
+                GT_TIPOS_CLASE t,
+                GT_PERSONAL p
+        WHERE   s.SEDE_ID = CP_SEDE_ID AND 
+                c.SEDE_ID = s.SEDE_ID AND
+                t.TIPO_CLASE_ID = c.TIPO_CLASE_ID AND
+                c.PERSONAL_INSTRUCTOR_ID = p.PERSONAL_ID AND
+                c.ESTADO = 'R'
+        ORDER BY FECHA;
+    
+    CURSOR C2 (CP_CLASE_ID NUMBER) IS
+        SELECT  s.NOMBRES || ' ' || s.APE_PATERNO AS NOMBRE,
+                r.ASISTIO
+        FROM    GT_RESERVAS r, GT_SOCIOS s
+        WHERE   r.CLASE_ID = CP_CLASE_ID AND 
+                r.SOCIO_ID = s.SOCIO_ID AND
+                r.ESTADO = 'R'
+        ORDER BY s.APE_PATERNO;
+BEGIN
+    SELECT  SEDE_ID
+    INTO    V_SEDE_ID
+    FROM    GT_SEDES
+    WHERE   NOMBRE = P_SEDE;
+
+    DBMS_OUTPUT.PUT_LINE('REPORTE DE ASISTENCIA - ' || P_SEDE);
+    DBMS_OUTPUT.PUT_LINE('==================================================');
+    
+    FOR CLASES IN C1(V_SEDE_ID)LOOP
+        V_ASISTENCIA := 0;
+        V_CANT_RESERVAS := 0;
+        DBMS_OUTPUT.PUT_LINE('Clase ' || CLASES.CLASE_ID || ' | ' ||
+                             CLASES.TIPO_CLASE || ' | ' ||
+                             TO_CHAR(CLASES.FECHA, 'DD/MM/YYYY') || ' | ' ||
+                             'Instructor: ' || CLASES.INSTRUCTOR);
+        FOR RESERVAS IN C2 (CLASES.CLASE_ID) LOOP
+            DBMS_OUTPUT.PUT_LINE('   - ' || RESERVAS.NOMBRE || ' | ' ||
+                                 'Asistió: ' || RESERVAS.ASISTIO);
+            IF RESERVAS.ASISTIO = 'S' THEN
+                V_ASISTENCIA := V_ASISTENCIA + 1;
+            END IF;
+            V_CANT_RESERVAS := V_CANT_RESERVAS + 1;
+        END LOOP;
+        DBMS_OUTPUT.PUT_LINE('   Asistencia: ' || V_ASISTENCIA || ' de ' || V_CANT_RESERVAS);
+    END LOOP;
+
+EXCEPTION 
+    WHEN NO_DATA_FOUND THEN
+        DBMS_OUTPUT.PUT_LINE('La sede ' || P_SEDE || ' no existe.');
+END;
+/
+
+EXEC SP_REPORTE_ASISTENCIA('GymTotal San Isidro');
+EXEC SP_REPORTE_ASISTENCIA('GymTotal Lince');
+
+-- PREGUNTA 2
+CREATE TABLE GT_ALERTAS_INASISTENCIA (
+  SOCIO_ID        NUMBER(8),
+  NOMBRE_SOCIO    VARCHAR2(110),
+  INASISTENCIAS   NUMBER(3),
+  FECHA_ALERTA    DATE
+);
+-- a)
+CREATE OR REPLACE FUNCTION FN_TIPO_CLASE_POPULAR (P_MES NUMBER, P_ANIO NUMBER)
+RETURN VARCHAR2
+IS
+    V_MAX       NUMBER := 0;
+    V_POPULAR   GT_TIPOS_CLASE.NOMBRE%TYPE;
+
+    CURSOR C (CP_MES NUMBER, CP_ANIO NUMBER) IS
+        SELECT  t.NOMBRE, COUNT(*) AS CANTIDAD
+        FROM    GT_TIPOS_CLASE t, 
+                GT_CLASES c, 
+                GT_RESERVAS r
+        WHERE   t.TIPO_CLASE_ID = c.TIPO_CLASE_ID AND   
+                c.CLASE_ID      = r.CLASE_ID AND
+                r.ESTADO        = 'R' AND
+                EXTRACT(MONTH FROM c.FECHA_CLASE) = CP_MES AND
+                EXTRACT(YEAR  FROM c.FECHA_CLASE) = CP_ANIO
+        GROUP BY t.NOMBRE;
+BEGIN
+    FOR R_TIPO IN C(P_MES, P_ANIO) LOOP
+        IF R_TIPO.CANTIDAD > V_MAX THEN
+            V_MAX     := R_TIPO.CANTIDAD;
+            V_POPULAR := R_TIPO.NOMBRE;
+        END IF;
+    END LOOP;
+
+    IF V_MAX = 0 THEN
+        RETURN 'SIN RESERVAS';
+    END IF;
+    RETURN V_POPULAR;
+END;
+/
+
+SELECT FN_TIPO_CLASE_POPULAR(8, 2026)  FROM DUAL;   -- Yoga
+SELECT FN_TIPO_CLASE_POPULAR(7, 2026)  FROM DUAL;   -- Spinning
+SELECT FN_TIPO_CLASE_POPULAR(12, 2026) FROM DUAL;   -- SIN RESERVAS
+
+-- b)
+CREATE OR REPLACE PROCEDURE SP_GENERAR_ALERTAS (P_MES NUMBER, P_ANIO NUMBER)
+IS
+    E_MES_INEXISTENTE       EXCEPTION;
+    
+    CURSOR C (CP_MES NUMBER, CP_ANIO NUMBER) IS
+        SELECT  COUNT(*) AS INASISTENCIAS, 
+                s.SOCIO_ID AS ID, 
+                s.NOMBRES || ' ' || s.APE_PATERNO AS NOMBRE
+        FROM    GT_RESERVAS r,
+                GT_CLASES c,
+                GT_SOCIOS s
+        WHERE   r.ASISTIO = 'N' AND
+                r.ESTADO = 'R' AND
+                r.CLASE_ID = c.CLASE_ID AND
+                EXTRACT(MONTH FROM c.FECHA_CLASE) = CP_MES AND
+                EXTRACT(YEAR FROM c.FECHA_CLASE) = CP_ANIO AND
+                s.SOCIO_ID = r.SOCIO_ID
+        GROUP BY s.SOCIO_ID, 
+                s.NOMBRES || ' ' || s.APE_PATERNO
+        HAVING  COUNT(*) >= 3;
+    
+    V_SOCIO                 C%ROWTYPE;
+    V_CANT_ALERTAS         NUMBER := 0;
+BEGIN
+    IF P_MES < 1 OR 12 < P_MES THEN
+        RAISE E_MES_INEXISTENTE;
+    END IF;
+
+    DELETE FROM GT_ALERTAS_INASISTENCIA;
+    
+    OPEN C(P_MES, P_ANIO);
+    LOOP
+        FETCH C INTO V_SOCIO;
+        EXIT WHEN C%NOTFOUND;
+        
+        INSERT INTO GT_ALERTAS_INASISTENCIA
+        VALUES (V_SOCIO.ID, V_SOCIO.NOMBRE, V_SOCIO.INASISTENCIAS, SYSDATE);
+        
+        V_CANT_ALERTAS := V_CANT_ALERTAS + 1;
+    END LOOP;
+    CLOSE C;
+    
+    DBMS_OUTPUT.PUT_LINE('Se generaron ' || V_CANT_ALERTAS || ' alertas.');
+    
+EXCEPTION
+    WHEN E_MES_INEXISTENTE THEN
+        DBMS_OUTPUT.PUT_LINE('El mes ' || P_MES || ' no es válido.');
+END;
+/
+
+EXEC SP_GENERAR_ALERTAS(8, 2026);
+EXEC SP_GENERAR_ALERTAS(13, 2026);
+EXEC SP_GENERAR_ALERTAS(7, 2026);
+
+SELECT * FROM GT_ALERTAS_INASISTENCIA;
