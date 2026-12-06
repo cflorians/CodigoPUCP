@@ -4,7 +4,7 @@
 
 %define LOAD_ADDRESS 0x00020000 ; pretty much any number >0 works
 %define CODE_SIZE END-(LOAD_ADDRESS+0x78) ; everything beyond the HEADER is code
-%define	TAM_BUFFER 16
+%define TAM_BUFFER 2048
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;HEADER;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -55,90 +55,130 @@ PROGRAM_HEADER:
 
 START:	; address label representing the entry point of our program
 
-	; verificamos la cantidad de argumentos
-	cmp		byte[rsp],	3				; deben ser 3 argumentos
+	cmp		byte[rsp],	2		; verificamos la cantidad de argumentos
 	jne		error
-	; leemos la dirección del texto a imprimir
-	mov		r12,	[rsp + 16]			; dirección de inicio del texto
-	; ahora leemos la dirección de la cantidad de veces
-	mov		r13,	[rsp + 24]			; dirección de la cadena de numeros
-	mov		rcx,	10 					; usamos para multiplicar
-lee_numero:
-	mov		bl,		[r13]
-	cmp		bl,		0					; fin de la cadena
-	je		.fin
-	sub		bl,		'0'					; pasamos a decimal
-	mul		rcx
-	add		rax,	rbx					; sumamos el num actual
-	inc		r13
-	jmp 	lee_numero
-.fin:
-	mov		r13,	rax
-	cmp		r13b,	0					; verificamos que no sea 0
-	je		error
-	; aqui llegamos con todas las verificaciones ya hechas
-	; buscamos el fin del texto
-	; usaremos 2 punteros, un actual y uno siguiente
-	mov		r8,		r12
-	mov		r9,		r12
-	inc		r9
-.busca_fin:
-	; r8 es el actual y r9 es el siguiente
-	cmp		byte[r9],		0			; si r9 es el fin
-	je		sigue						; entonces sale
-	; si no es igual
-	mov		r8,		r9
-	inc		r9
-	jmp		.busca_fin
-sigue:
-	; ahora r8 es el puntero que apunta al fin del texto
-	; lo guardamos
-	mov		r14,	r8
-	; ahora tenemos los siguientes registros
-	; r12 = inicio de la cadena
-	; r13 = cantidad de veces a imprimir la cadena
-	; r14 = fin de la cadena
-	xor		rbx,	rbx					; rbx = contador repeticiones
-	mov		rdx,	r14					; rdx = puntero de cadena (empieza en la última letra)
-	mov		rsi,	BUFFER				; rsi = puntero de buffer
 
-carga_buffer:
-	mov		al,		[rdx]				; letra actual
-	call	poner						; la pone en el buffer (y lo vacía si se llenó)
-	dec		rdx							; letra anterior
-	cmp		rdx,	r12					; ¿todavía estoy dentro del texto?
-	jae		carga_buffer				; sí: sigo copiando letras
-	; terminó una repetición
-	mov		al,		10					; salto de línea
-	call	poner
-	inc		rbx							; una repetición más
-	mov		rdx,	r14					; vuelvo a la última letra
-	cmp		rbx,	r13					; ¿faltan repeticiones?
-	jne		carga_buffer
-	; terminamos: imprimimos lo que haya quedado
-	cmp		rsi,	BUFFER				; ¿el buffer está vacío?
-	je		adios						; sí: no hago un write de 0 bytes
-	call	imprimir
-	jmp		adios
+	; leemos el número
+	mov		rsi,	[rsp + 16]
+	call	string2num
+	mov		r12,	rax			; guardamos el valor en r12
 
-poner:
-	mov		[rsi],	al					; guardo el carácter
-	inc		rsi							; avanzo el puntero del buffer
-	cmp		rsi,	BUFFER + TAM_BUFFER	; ¿se llenó?
-	jne		.no_lleno
-	call	imprimir					; sí: lo vacío y rsi vuelve a BUFFER
-.no_lleno:
-	ret									; vuelvo justo a donde me llamaron
+	cmp		r12,	2			; comprobamos los límites
+	jb		error
+	cmp		r12,	999
+	ja		error	
 
-imprimir:
-	push	rdx							; syscall usa rdx: lo guardo
-	mov		rdi,	1					; salida en terminal
-	mov		rdx,	rsi					; rdx = final de lo escrito en el buffer
-	sub		rdx,	BUFFER				; rdx = bytes a escribir
-	mov		rsi,	BUFFER				; inicio del buffer (y queda así al volver)
-	mov		rax,	1					; syscall write
+	mov		rdi,	1			; empezamos en rdi 1 
+	mov		rsi,	BUFFER		; rsi apunta al inicio del buffer
+encuentra_primos:
+	inc		rdi					; aumentamos rsi
+	cmp		rdi,	r12			; ya pasamos el número final?
+	ja		fin_lista
+	call	es_primo
+	cmp		rax,	0			; si no es primo, pasamos al siguiente
+	je		encuentra_primos
+	; aqui tenemos un número primo, debemos colocarlo en el buffer
+	call 	pone_numero
+	mov		[rsi],	' '			; colocamos un espacio
+	inc 	rsi
+	inc		r13					; contamos el total de primos
+	jmp		encuentra_primos
+
+fin_lista:
+	mov		[rsi-1],	10		; el último ' ' pasa a ser un fin de linea
+	mov		rax,	mensaje_total
+.pasa_total:
+	mov		dl,		[rax]
+	mov		[rsi],	dl
+	inc		rsi
+	inc		rax
+	cmp		rax,	fin_total
+	jne		.pasa_total
+
+	mov 	rdi,	r13
+	call 	pone_numero
+	mov		[rsi],	10
+	inc		rsi
+
+	mov		rdi,	1
+	mov		rdx,	rsi
+	sub		rdx,	BUFFER
+	mov		rsi,	BUFFER
+	mov		rax,	1
 	syscall
+	jmp 	adios
+
+pone_numero:
+	push 	rbx
+	mov		rax,	rdi			; colocamos el número actual en rax
+	mov		rcx,	10			; colocamos 10 en rcx para dividir
+	xor		rbx,	rbx			; rbx es el contador de dígitos
+.divide_coloca:
+	xor		rdx,	rdx			; limpiamos rdx
+	div		rcx					; rax/rcx
+	add		rdx,	'0'			; pasamos a ascii
+	push	rdx					; colocamos en la pila
+	inc		rbx
+	cmp		rax,	0			; si es que rax es 0
+	jne		.divide_coloca
+.saca:
+	pop		rax					; sacamos en orden
+	mov		[rsi],	al			; colocamos el número en rsi
+	inc		rsi					; aumentamos el puntero
+	dec		rbx					; decrementamos la cant de cifras en la pila
+	cmp		rbx,	0			; ya no quedan números en la pila?
+	jne		.saca
+	pop		rbx
+	ret
+
+es_primo:
+	; en rdi esta el número a evaluar
+	push	rbx
+	mov		rbx, 	1			; colocamos 1 para empezar las divisiones
+	xor		rcx,	rcx			; rcx es nuestra cantidad de divisores
+.bucle:
+	mov		rax,	rdi			; colocamos en rax para poder dividir
+	xor		rdx,	rdx			; colocamos en 0 rdx
+	div		rbx					; dividimos rax entre el número actual
+	cmp		rdx,	0			; queda resto?
+	jne		.sig				; si queda resto, pasamos al siguiente número
+	inc		rcx					; aumentamos la cantidad de divisores
+.sig:
+	cmp		rbx,	rdi			; llegamos al número final?
+	je		.fin
+	inc		rbx					; aumentamos el divisor
+	jmp		.bucle
+.fin:
+	pop		rbx	
+	; analizamos si es primo o no
+	cmp		rcx,	2			; tiene 2 divisores?
+	je		.si_es
+	mov		rax,	0			; no es primo
+	ret
+.si_es:
+	mov		rax,	1			; si es primo
+	ret
+
+string2num:
+	push	rbx
+	push	rdx
+	xor		rax,	rax			; limpiamos donde guardaremos el número
+	xor		rbx,	rbx			; limpiamos el temp donde estará el ascii
+	mov		rcx,	10			; cargamos 10 en rcx
+.bucle:
+	mov		bl,		[rsi]		; rsi = dirección del texto
+	cmp		bl,		0			; fin de la cadena
+	je		.fin
+	sub		bl,		'0'			; pasamos a número
+	cmp		bl,		9			; era un digito?
+	ja		error
+	mul		rcx					; multiplicamos por 10
+	add		rax,	rbx			; sumamos el número actual
+	inc		rsi					; pasamos al siguiente carácter
+	jmp		.bucle
+.fin:
 	pop		rdx
+	pop		rbx
 	ret
 
 error:
@@ -152,7 +192,10 @@ adios:
 	mov		rax,	60
 	syscall
 
+mensaje_total:
+	db 'Total: '
+fin_total:
 mensaje_error:
-	db 'Ya fue todoooo',10	
+	db 'Ya fue todoooo',10
 END:	; address label representing the end of our program
 BUFFER:
