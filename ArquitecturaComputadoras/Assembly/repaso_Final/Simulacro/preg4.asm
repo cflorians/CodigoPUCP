@@ -4,6 +4,7 @@
 
 %define LOAD_ADDRESS 0x00020000 ; pretty much any number >0 works
 %define CODE_SIZE END-(LOAD_ADDRESS+0x78) ; everything beyond the HEADER is code
+%define	TAM_BUFFER 16
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;HEADER;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -39,7 +40,7 @@ PROGRAM_HEADER:
 	dq LOAD_ADDRESS+0x78 ; virtual address of segment in memory
 	dq 0x0000000000000000 ; physical address of segment in memory (ignored?)
 	dq CODE_SIZE ; size (bytes) of segment in file image
-	dq CODE_SIZE ; size (bytes) of segment in memory
+	dq CODE_SIZE + TAM_BUFFER; size (bytes) of segment in memory
 	dq 0x0000000000000000 ; alignment (doesn't matter, only 1 segment)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -54,7 +55,104 @@ PROGRAM_HEADER:
 
 START:	; address label representing the entry point of our program
 
-	jmp START ; jump to start label (above)
+	; verificamos la cantidad de argumentos
+	cmp		byte[rsp],	3				; deben ser 3 argumentos
+	jne		error
+	; leemos la dirección del texto a imprimir
+	mov		r12,	[rsp + 16]			; dirección de inicio del texto
+	; ahora leemos la dirección de la cantidad de veces
+	mov		r13,	[rsp + 24]			; dirección de la cadena de numeros
+	mov		rcx,	10 					; usamos para multiplicar
+lee_numero:
+	mov		bl,		[r13]
+	cmp		bl,		0					; fin de la cadena
+	je		.fin
+	sub		bl,		'0'					; pasamos a decimal
+	mul		rcx
+	add		rax,	rbx					; sumamos el num actual
+	inc		r13
+	jmp 	lee_numero
+.fin:
+	mov		r13,	rax
+	cmp		r13b,	0					; verificamos que no sea 0
+	je		error
+	; aqui llegamos con todas las verificaciones ya hechas
+	; buscamos el fin del texto
+	; usaremos 2 punteros, un actual y uno siguiente
+	mov		r8,		r12
+	mov		r9,		r12
+	inc		r9
+.busca_fin:
+	; r8 es el actual y r9 es el siguiente
+	cmp		byte[r9],		0			; si r9 es el fin
+	je		sigue						; entonces sale
+	; si no es igual
+	mov		r8,		r9
+	inc		r9
+	jmp		.busca_fin
+sigue:
+	; ahora r8 es el puntero que apunta al fin del texto
+	; lo guardamos
+	mov		r14,	r8
+	; ahora tenemos los siguientes registros
+	; r12 = inicio de la cadena
+	; r13 = cantidad de veces a imprimir la cadena
+	; r14 = fin de la cadena
+	xor		rbx,	rbx					; rbx = contador repeticiones
+	mov		rdx,	r14					; rdx = puntero de cadena (empieza en la última letra)
+	mov		rsi,	BUFFER				; rsi = puntero de buffer
 
+carga_buffer:
+	mov		al,		[rdx]				; letra actual
+	call	poner						; la pone en el buffer (y lo vacía si se llenó)
+	dec		rdx							; letra anterior
+	cmp		rdx,	r12					; ¿todavía estoy dentro del texto?
+	jae		carga_buffer				; sí: sigo copiando letras
+	; terminó una repetición
+	mov		al,		10					; salto de línea
+	call	poner
+	inc		rbx							; una repetición más
+	mov		rdx,	r14					; vuelvo a la última letra
+	cmp		rbx,	r13					; ¿faltan repeticiones?
+	jne		carga_buffer
+	; terminamos: imprimimos lo que haya quedado
+	cmp		rsi,	BUFFER				; ¿el buffer está vacío?
+	je		adios						; sí: no hago un write de 0 bytes
+	call	imprimir
+	jmp		adios
+
+poner:
+	mov		[rsi],	al					; guardo el carácter
+	inc		rsi							; avanzo el puntero del buffer
+	cmp		rsi,	BUFFER + TAM_BUFFER	; ¿se llenó?
+	jne		.no_lleno
+	call	imprimir					; sí: lo vacío y rsi vuelve a BUFFER
+.no_lleno:
+	ret									; vuelvo justo a donde me llamaron
+
+imprimir:
+	push	rdx							; syscall usa rdx: lo guardo
+	mov		rdi,	1					; salida en terminal
+	mov		rdx,	rsi					; rdx = final de lo escrito en el buffer
+	sub		rdx,	BUFFER				; rdx = bytes a escribir
+	mov		rsi,	BUFFER				; inicio del buffer (y queda así al volver)
+	mov		rax,	1					; syscall write
+	syscall
+	pop		rdx
+	ret
+
+error:
+	mov		rdi,	1
+	mov		rsi,	mensaje_error
+	mov		rdx,	END-mensaje_error
+	mov		rax,	1
+	syscall
+adios:
+	xor		rdi,	rdi
+	mov		rax,	60
+	syscall
+
+mensaje_error:
+	db 'Ya fue todoooo',10	
 END:	; address label representing the end of our program
-
+BUFFER:
