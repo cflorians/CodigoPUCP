@@ -11,19 +11,15 @@ CodigoPUCP/
 ├── EEGGCC/                     # Estudios Generales Ciencias
 │   ├── FundaProg/
 │   └── TP/
-├── 5toCiclo/
-│   ├── Algoritmia/
-│   ├── Programacion2/
-│   └── BaseDeDatos/
-├── AlgoritmosAvanzados/   
-│   ├── Backtracking/
-│   ├── GA/
-│   ├── GRASP/
-│   ├── Heuristicas/
-│   └── PD/
-└── ArquitecturaComputadoras/
-	├── Assembly/				# 2da mitad del ciclo
-	└── Logisim/				# 1ra mitad del ciclo
+└── Ing_Informatica/            # Facultad de Ingenieria Informática
+    ├── 5toCiclo/
+	│   ├── Algoritmia/
+	│   ├── Programacion2/
+	│   └── BaseDeDatos/
+	└── 6toCiclo/
+	    ├── AlgoritmosAvanzados/
+	    ├── ArquitecturaComputadoras/
+	    └── SistemasOperativos/
 ```
 
 Las carpetas con nombres como `Lab3_2025-1` o `Ex2_2024-2` son laboratorios o exámenes de ciclos anteriores resueltos como práctica.
