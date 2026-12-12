@@ -36,7 +36,7 @@ Intel manual vol 2.pdf
 # Ignora el documento ABI en ArquitecturaComputadoras/Assembly
 ABI.pdf 
 
-# Ignora los ejecutables de ArquitecturaComputadoras/Assembly
-ArquitecturaComputadoras/Assembly/**/exe_*
 # Ignora los .o de ArquitecturaComputadoras/Assembly
-ArquitecturaComputadoras/Assembly/**/*.o
+Ing_Informatica/6toCiclo/ArquitecturaComputadoras/Assembly/**/*.o
+# Ignora los ejecutables de ArquitecturaComputadoras/Assembly
+Ing_Informatica/6toCiclo/ArquitecturaComputadoras/Assembly/**/exe_*

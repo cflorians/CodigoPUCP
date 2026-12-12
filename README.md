@@ -8,18 +8,18 @@ Código que resolví como práctica para los laboratorios, prácticas calificada
 
 ```
 CodigoPUCP/
-├── EEGGCC/                     # Estudios Generales Ciencias
-│   ├── FundaProg/
-│   └── TP/
-└── Ing_Informatica/            # Facultad de Ingenieria Informática
+├── EEGGCC/                          # Estudios Generales Ciencias
+│   ├── FundaProg/                   # Fundamentos de Programación
+│   └── TP/                          # Técnicas de Programación
+└── Ing_Informatica/                 # Facultad de Ingeniería Informática
     ├── 5toCiclo/
-	│   ├── Algoritmia/
-	│   ├── Programacion2/
-	│   └── BaseDeDatos/
-	└── 6toCiclo/
-	    ├── AlgoritmosAvanzados/
-	    ├── ArquitecturaComputadoras/
-	    └── SistemasOperativos/
+    │   ├── Algoritmia/
+    │   ├── BaseDeDatos/
+    │   └── Programacion2/
+    └── 6toCiclo/
+        ├── AlgoritmosAvanzados/
+        ├── ArquitecturaComputadoras/
+        └── SistemasOperativos/
 ```
 
 Las carpetas con nombres como `Lab3_2025-1` o `Ex2_2024-2` son laboratorios o exámenes de ciclos anteriores resueltos como práctica.
@@ -29,12 +29,23 @@ Las carpetas con nombres como `Lab3_2025-1` o `Ex2_2024-2` son laboratorios o ex
 | Curso | Carpeta | Lenguaje / herramienta | Temas |
 | --- | --- | --- | --- |
 | Fundamentos de Programación | `EEGGCC/FundaProg` | PSeInt, C | Estructuras de control, funciones, arreglos |
-| Técnicas de Programación | `EEGGCC/TP` | C++ | Arreglos, cadenas, estructuras, archivos CSV/TXT, memoria dinámica, bibliotecas propias, listas |
-| Programación 2 | `5toCiclo/Programacion2` | C++, Java | Punteros y memoria dinámica, POO (herencia, polimorfismo, sobrecarga de operadores), plantillas y STL, introducción a Java |
-| Algoritmia y Estructura de Datos | `5toCiclo/Algoritmia` | C++ | Fuerza bruta, recursión, divide y vencerás, TADs (pilas, colas, listas), árboles binarios de búsqueda |
-| Base de Datos | `5toCiclo/BaseDeDatos` | Oracle SQL | Creación de tablas, restricciones de integridad, consultas |
-| Algoritmos Avanzados | `AlgoritmosAvanzados` | C++ | Backtracking, programación dinámica, algoritmos voraces, GRASP y algoritmos geneticos |
-| Arquitectura de Computadoras | `ArquitecturaComputadoras` | Logisim Evolution, NASM, GDB | Computadora de 8 bits construida en clase (GRIDHO), Lenguaje Assembly x86 |
+| Técnicas de Programación | `EEGGCC/TP` | C++ | Arreglos, cadenas, estructuras, archivos CSV/TXT, memoria dinámica, bibliotecas propias, listas, TADs |
+| Programación 2 | `5toCiclo/Programacion2` | C++, Java | Punteros y memoria dinámica, POO (herencia, polimorfismo, sobrecarga de operadores), plantillas y STL (`vector`, `list`, `map`), introducción a Java |
+| Algoritmia y Estructura de Datos | `5toCiclo/Algoritmia` | C++ | Fuerza bruta, recursión, divide y vencerás, TADs (pilas, colas, listas), árboles binarios y árboles binarios de búsqueda |
+| Base de Datos | `5toCiclo/BaseDeDatos` | Oracle SQL, PL/SQL | DDL y DML, restricciones de integridad, consultas, bloques anónimos, `%TYPE`/`%ROWTYPE`, funciones, procedimientos, cursores, triggers |
+| Algoritmos Avanzados | `6toCiclo/AlgoritmosAvanzados` | C++ | Backtracking, programación dinámica, heurísticas voraces, GRASP, algoritmos genéticos |
+| Arquitectura de Computadoras | `6toCiclo/ArquitecturaComputadoras` | Logisim Evolution, NASM, GDB | Computadora de 8 bits construida en clase (GRIDHO) con periféricos (teclado, pantalla), lenguaje Assembly x86-64 |
+| Sistemas Operativos | `6toCiclo/SistemasOperativos` | C (Linux, POSIX) | Procesos (`fork`, `wait`), señales, IPC (pipes, FIFOs, colas de mensajes, memoria compartida, `socketpair`), semáforos y variables de condición, gestión de memoria (mapa de bits, lista libre, reubicación), paginación, sistema de archivos FAT (ejemplos proporcionados en el laboratorio) |
+
+## Cómo compilar y ejecutar
+
+```bash
+# C++ (Técnicas de Programación, Programación 2, Algoritmia, Algoritmos Avanzados)
+g++ -std=c++17 *.cpp -o programa && ./programa
+
+# Assembly x86-64 (NASM, Linux)
+nasm -f elf64 archivo.asm -o archivo.o && ld archivo.o -o exe_archivo && ./exe_archivo
+```
 
 ## Autor
 
